@@ -1,0 +1,20 @@
+# --- ステージ1: ビルド専用 (Build Stage) ---
+FROM node:20-slim AS builder
+WORKDIR /app
+COPY package*.json ./
+# ビルドに必要なツールを使い、ライブラリをインストール
+RUN npm ci
+
+# --- ステージ2: 実行専用 (Run Stage) ---
+FROM node:20-alpine
+WORKDIR /app
+
+# ステージ1から「実行に必要なファイル」だけを盗んでくる（COPY --from）
+# これにより、npmキャッシュやビルドツールが最終イメージに残らない
+COPY --from=builder /app/node_modules ./node_modules
+COPY app.js ./
+
+# 非rootユーザーに切り替え
+USER node
+
+CMD ["node", "app.js"]
